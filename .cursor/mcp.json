@@ -5,7 +5,7 @@
       "args": [
         "mcp",
         "--api",
-        "https://fluffyjaws.adobe.com"
+        "https://api.fluffyjaws.adobe.com"
       ]
     }
   }

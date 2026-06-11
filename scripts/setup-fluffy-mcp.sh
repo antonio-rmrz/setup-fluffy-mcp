@@ -11,7 +11,9 @@ fi
 
 set -euo pipefail
 
-API_BASE="${FJ_API_BASE:-https://fluffyjaws.adobe.com}"
+# NOTE: fj rejects the browser app host (https://fluffyjaws.adobe.com) for CLI/MCP
+# traffic and requires the api. host. This default reflects that; see normalize_api_base.
+API_BASE="${FJ_API_BASE:-https://api.fluffyjaws.adobe.com}"
 PROJECT_DIR="$(pwd)"
 RUN_VERIFY=0
 SKIP_INSTALL=0
@@ -60,7 +62,7 @@ Usage:
 Options:
   --ide <name>         Target IDE/host. Repeatable.
   --project-dir <dir>  Project directory for project-level Cursor config (default: current dir).
-  --api <url>          FluffyJaws API base URL (default: https://fluffyjaws.adobe.com).
+  --api <url>          FluffyJaws API base URL (default: https://api.fluffyjaws.adobe.com).
   --skip-install       Do not auto-run install when fj is missing.
   --verify             Run built-in verification after setup.
   --wizard             Force interactive wizard mode.
@@ -94,6 +96,18 @@ warn() {
 die() {
   echo "${C_RED}ERROR:${C_RESET} $*" >&2
   exit 1
+}
+
+normalize_api_base() {
+  # fj treats https://fluffyjaws.adobe.com as the browser app host and refuses to
+  # use it for CLI/MCP traffic ("... Use https://api.fluffyjaws.adobe.com ..."),
+  # exiting before it can answer the MCP handshake. Auto-correct the common mistake
+  # so configs are never written with the rejected host.
+  local stripped="${API_BASE%/}"
+  if [[ "$stripped" == "https://fluffyjaws.adobe.com" || "$stripped" == "http://fluffyjaws.adobe.com" ]]; then
+    warn "Adjusting API base to https://api.fluffyjaws.adobe.com (fj rejects the browser app host)."
+    API_BASE="https://api.fluffyjaws.adobe.com"
+  fi
 }
 
 add_ide() {
@@ -299,6 +313,8 @@ if ! command -v python3 >/dev/null 2>&1; then
   die "python3 is required."
 fi
 
+normalize_api_base
+
 log "Checking Adobe network/VPN reachability..."
 if ! curl -fsSL "$API_BASE/" -o /dev/null 2>/dev/null; then
   die "Cannot reach $API_BASE. Connect to Adobe VPN and retry."
@@ -314,8 +330,12 @@ ensure_fj() {
   fi
 
   log "fj not found. Running official fj installer..."
-  # Official Adobe FluffyJaws CLI installer command (verbatim).
-  API_BASE=https://fluffyjaws.adobe.com; if curl -fsSL "$API_BASE/" -o /dev/null 2>/dev/null; then curl -fsSL "$API_BASE/api/cli/install.sh" | bash; else echo "VPN required. Connect to VPN and retry." >&2; false; fi
+  # Official Adobe FluffyJaws CLI installer command (verbatim), run in a subshell so
+  # its local API_BASE override (the installer is served from the browser app host)
+  # never leaks into the global API_BASE used to write IDE configs below.
+  (
+    API_BASE=https://fluffyjaws.adobe.com; if curl -fsSL "$API_BASE/" -o /dev/null 2>/dev/null; then curl -fsSL "$API_BASE/api/cli/install.sh" | bash; else echo "VPN required. Connect to VPN and retry." >&2; false; fi
+  )
 
   if ! command -v fj >/dev/null 2>&1; then
     die "Install finished, but 'fj' is still not on PATH. Open a new shell and retry."
@@ -453,7 +473,7 @@ run_chat_smoke_test() {
   local output
 
   log "Running chat smoke test..."
-  output="$(fj chat "$prompt" 2>&1 || true)"
+  output="$(fj chat --api "$API_BASE" "$prompt" 2>&1 || true)"
   if [[ "$output" != *"$expected"* ]]; then
     echo "$output" >&2
     die "Chat smoke test failed."
@@ -570,7 +590,7 @@ run_full_verify() {
 
   fj --help >/dev/null
 
-  if ! fj whoami >/dev/null 2>&1; then
+  if ! fj whoami --api "$API_BASE" >/dev/null 2>&1; then
     die "No active fj session. Run 'fj login' and then re-run with --verify."
   fi
 
