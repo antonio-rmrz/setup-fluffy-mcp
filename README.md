@@ -7,7 +7,12 @@ Interactive setup for FluffyJaws MCP across:
 - Codex
 
 Official MCP command used by all hosts:
-- `fj mcp --api https://fluffyjaws.adobe.com`
+- `fj mcp --api https://api.fluffyjaws.adobe.com`
+
+> **Important:** use the `api.` host (`https://api.fluffyjaws.adobe.com`) for all CLI/MCP
+> traffic. `https://fluffyjaws.adobe.com` is the browser app host and `fj` refuses it,
+> exiting before it can complete the MCP handshake (the client then reports a `-32000`
+> "failed to connect"). This kit auto-corrects that host if it is passed by mistake.
 
 ## Prerequisites
 
@@ -61,7 +66,7 @@ Common examples:
 Options:
 - `--ide <name>`: repeatable; choose one or more targets
 - `--project-dir <dir>`: project path for project-level Cursor config (default: current dir)
-- `--api <url>`: override API base (default `https://fluffyjaws.adobe.com`)
+- `--api <url>`: override API base (default `https://api.fluffyjaws.adobe.com`)
 - `--skip-install`: do not auto-install `fj` if missing
 - `--verify`: run built-in verification checks
 - `--wizard`: force interactive wizard mode
@@ -90,7 +95,7 @@ Options:
 - Windows: `%APPDATA%\\Claude\\claude_desktop_config.json` (when `APPDATA` is set)
 
 ### Codex
-- Runs `codex mcp add fluffyjaws -- fj mcp --api https://fluffyjaws.adobe.com`
+- Runs `codex mcp add fluffyjaws -- fj mcp --api https://api.fluffyjaws.adobe.com`
 - Persists to `~/.codex/config.toml`
 
 ## Troubleshooting
@@ -98,7 +103,7 @@ Options:
 ### Connectivity
 
 ```bash
-curl -fsSL https://fluffyjaws.adobe.com/ -o /dev/null && echo OK || echo FAIL
+curl -fsSL https://api.fluffyjaws.adobe.com/ -o /dev/null && echo OK || echo FAIL
 ```
 
 ### Session missing
